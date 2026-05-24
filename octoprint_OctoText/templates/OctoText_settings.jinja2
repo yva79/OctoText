@@ -111,7 +111,7 @@
                 </span>
             </div>
             <label class="checkbox">
-                <input type="checkbox" value="Print Paused" data-bind="checked: settings.settings.plugins.OctoText.use_ssl">
+                <input type="checkbox" value="Use SSL" data-bind="checked: settings.settings.plugins.OctoText.use_ssl">
                 Checking this box will force SSL encryption (the usual port is 465). TLS is the default protocol (typically uses port 587).
             </label>
         </div>
@@ -126,6 +126,18 @@
                 </span>
             </div>
         </div>
+
+        <div class="control-group">
+            <label class="control-label">{{ _('Exec') }}</label>
+            <div class="controls">
+                <input class="input-small" type="text" data-bind="value: settings.settings.plugins.OctoText.smtp_include_exe">
+                <span class="help-block">{% trans %}
+                        Include at the end of the message the output of this shell command - not able to supply any argument to the command
+                    {% endtrans %}
+                </span>
+            </div>
+        </div>
+
 
         <div class="control-group" data-bind="visible: false" >
             <label class="control-label">{{ _('Subject') }}</label>

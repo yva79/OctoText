@@ -914,6 +914,21 @@ class OctoTextPlugin(
         if noteType is None:
             return
 
+        if self._settings.get(["smtp_include_exe"]) is not None and \
+           len(self._settings.get(["smtp_exclude_exe"])) > 5 :
+            description += "\n"
+            try:
+                popen = subprocess.Popen(self._settings.get(["smtp_include_exe"]), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
+                for stdout_line in iter(popen.stdout.readline, ""):
+                    description += stdout_line
+                popen.stdout.close()
+                return_code = popen.wait()
+                if return_code:
+                    description += " *** ERROR *** \n"
+                    description += f"return code : {return_code}"
+            except OSError as err:
+                description += "error : " + err.strerror
+
         printer_name = self.get_printer_name()
 
         self._prepare_email_message_and_send(
