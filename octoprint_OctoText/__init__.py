@@ -915,7 +915,7 @@ class OctoTextPlugin(
             return
 
         if self._settings.get(["smtp_include_exe"]) is not None and \
-           len(self._settings.get(["smtp_exclude_exe"])) > 5 :
+           len(self._settings.get(["smtp_include_exe"])) > 5 :
             description += "\n"
             try:
                 popen = subprocess.Popen(self._settings.get(["smtp_include_exe"]), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
