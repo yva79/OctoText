@@ -18,6 +18,7 @@ from email.message import EmailMessage
 from email.utils import formatdate
 from queue import Queue
 from threading import Thread
+from subprocess import run
 
 import flask
 import octoprint.events
@@ -165,6 +166,7 @@ class OctoTextPlugin(
             printer_name = self.get_printer_name()
             title = "Print Progress " + str(progress) + " percent finished."
             description = path
+            description += self.get_command_output()
             self._prepare_email_message_and_send(
                 title, description, printer_name, None, self._settings.get(["en_webcam"])
             )
@@ -248,7 +250,7 @@ class OctoTextPlugin(
         self._logger.debug(name)
         self._logger.debug(port)
 
-        # setup the server with the SMTP address/port
+        # set up the server with the SMTP address/port
         try:
             self._logger.debug("before server smtplib")
             if self._settings.get(["use_ssl"]):
@@ -585,11 +587,12 @@ class OctoTextPlugin(
 
         try:
             self._logger.debug("Sending text with image")
-
+            message = self._settings.get(["smtp_message"])
+            message += self.get_command_output()
             # title, body, sender=None, thumbnail=None, send_image=True, direct_send=True
             result = self._prepare_email_message_and_send(
                 "Test from the OctoText Plugin.",
-                self._settings.get(["smtp_message"]),
+                message,
                 sender="OctoText",
                 direct_send=True,
             )
@@ -717,6 +720,7 @@ class OctoTextPlugin(
             # title = "Print Progress " + str(progress) + " percent left."
             title = "Print Progress " + str(time_left) + " time to finish."
             description = self.current_path
+            description += self.get_command_output()
 
             self._prepare_email_message_and_send(
                 title, description, printer_name, None, self._settings.get(["en_webcam"])
@@ -775,7 +779,7 @@ class OctoTextPlugin(
             thumbnail_filename = self.find_thumbnail(file)
 
             # if we have enabled en_progress_time then we will want to use a different method of sending progress
-            # messages. This will mean starting a thread that waits for a specific period of time before sending an
+            # messages. This will mean starting a thread that waits for a specific period of time before sending a
             # notification. we will need to stop the thread on print cancel, error or ending events
 
             if self._settings.get(["en_progress_time"]):
@@ -914,26 +918,48 @@ class OctoTextPlugin(
         if noteType is None:
             return
 
-        if self._settings.get(["smtp_include_exe"]) is not None and \
-           len(self._settings.get(["smtp_include_exe"])) > 5 :
-            description += "\n"
-            try:
-                popen = subprocess.Popen(self._settings.get(["smtp_include_exe"]), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
-                for stdout_line in iter(popen.stdout.readline, ""):
-                    description += stdout_line
-                popen.stdout.close()
-                return_code = popen.wait()
-                if return_code:
-                    description += " *** ERROR *** \n"
-                    description += f"return code : {return_code}"
-            except OSError as err:
-                description += "error : " + err.strerror
-
+        description += self.get_command_output()
         printer_name = self.get_printer_name()
 
         self._prepare_email_message_and_send(
             title, description, printer_name, thumbnail_filename, do_cam_snapshot
         )
+
+    def get_command_output(self) -> str:
+        description = ""
+        if self._settings.get(["smtp_include_exe"]) is not None and \
+           len(self._settings.get(["smtp_include_exe"])) > 5 :
+            description += "\n"
+            self._logger.debug(f"trying exec {self._settings.get(['smtp_include_exe'])}")
+            try:
+                result = run(self._settings.get(["smtp_include_exe"]), capture_output=True, text=True)
+                description += result.stdout
+                if result.returncode !=0:
+                    description += f"\n  ** execution erro : return code {result.returncode}\n"
+                if len(result.stderr) >0 :
+                    description += "\n"
+                    description += result.stderr
+                # popen = subprocess.Popen(self._settings.get(["smtp_include_exe"]), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
+                # for stdout_line in iter(popen.stdout.readline, ""):
+                #     self._logger.debug(f"got line : {stdout_line}")
+                #     description += stdout_line
+                # popen.stdout.close()
+                # return_code = popen.wait()
+                # if return_code:
+                #     self._logger.debug(f"Error code : {return_code}")
+                #     description += " *** ERROR *** \n"
+                #     description += f"return code : {return_code}"
+            except OSError as err:
+                self._logger.debug(f"OS error  : {err.strerror}")
+                description += "error : " + err.strerror
+
+
+        self._logger.debug(f"---additional message---")
+        self._logger.debug(description)
+        self._logger.debug(f"---end additional message---")
+
+        return description
+
 
     ##~~ Softwareupdate hook
 
